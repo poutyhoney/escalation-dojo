@@ -22,8 +22,10 @@ def main() -> None:
         with conn.transaction():
             conn.execute(
                 """
-                INSERT INTO scenarios (id, title, difficulty, persona_name, company, opening_line, card)
-                VALUES (%(id)s, %(title)s, %(difficulty)s, %(persona_name)s, %(company)s, %(opening_line)s, %(card)s)
+                INSERT INTO scenarios
+                    (id, title, difficulty, persona_name, company, opening_line, card)
+                VALUES (%(id)s, %(title)s, %(difficulty)s, %(persona_name)s,
+                        %(company)s, %(opening_line)s, %(card)s)
                 ON CONFLICT (id) DO UPDATE SET
                     title = EXCLUDED.title,
                     difficulty = EXCLUDED.difficulty,
@@ -78,7 +80,9 @@ def main() -> None:
                     ),
                 )
 
-    print(f"Seeded {card['id']}: {len(card['facts'])} facts, {len(card['error_log'])} error log lines.")
+    fact_count = len(card["facts"])
+    error_log_count = len(card["error_log"])
+    print(f"Seeded {card['id']}: {fact_count} facts, {error_log_count} error log lines.")
 
 
 if __name__ == "__main__":
