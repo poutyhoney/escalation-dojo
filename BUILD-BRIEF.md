@@ -23,7 +23,7 @@ You call a phone number and get **Alexandra**, an ops lead at a fictional grocer
 - The call ends when the caller says they're done, presses `#`, or hits the time limit. Alexandra steps out of character and a coach gives a 30-second spoken debrief: the score, one thing done well, one thing to fix.
 - A web scorecard, looked up by a short call code the coach reads out, shows the full breakdown and the transcript. A leaderboard ranks callers per scenario.
 
-**The core rule:** facts and mood are decided in code, never by the LLM. A classifier tags each caller turn, a plain Python state machine updates mood and unlocks facts from those tags, and the persona prompt only ever contains facts that are unlocked. That keeps scoring consistent and makes the eval measure something real. Same idea as "availability is decided in code" in Tom's voice portfolio plan.
+**The core rule:** facts and mood are decided in code, never by the LLM. A classifier tags each caller turn, a plain Python state machine updates mood and unlocks facts from those tags, and the persona prompt only ever contains facts that are unlocked. That keeps scoring consistent and makes the eval measure something real.
 
 Fictional names (Alexandra's company, the caller's company) are placeholders. Check they don't collide with real companies before the demo.
 
@@ -51,12 +51,12 @@ Tracing               OpenTelemetry: one trace per call, one span per turn
 - Python 3.12+, uv, FastAPI, uvicorn[standard] (WebSocket support), pydantic v2, pyyaml, python-dotenv.
 - `anthropic` (Python SDK). Pick models from the current model list: a fast model for the persona and classifier (latency on a live call matters most), and check whether the coach is better on a larger model. Classifier and coach run at temperature 0.
 - `twilio` (Python helper library) for TwiML generation and `RequestValidator` signature checks.
-- Postgres 17 in Docker locally; Neon or Supabase free tier when deployed. Driver: `psycopg[binary]` 3 (async). Migrations are plain numbered `.sql` files in `migrations/`, applied by a small `scripts/migrate.py` Tom writes (no ORM, so the SQL stays visible).
+- Postgres 17 in Docker locally; Neon or Supabase free tier when deployed. Driver: `psycopg[binary]` 3 (async). Migrations are plain numbered `.sql` files in `migrations/`, applied by a small `scripts/migrate.py` (no ORM, so the SQL stays visible).
 - pytest, pytest-asyncio, httpx (FastAPI test client), ruff.
 - OpenTelemetry SDK + OTLP exporter; Jaeger in docker compose for local traces (Milestone 7).
 - Docker; GCP Cloud Run for the deployed demo (Milestone 7).
 
-Verify before coding (do the research, then show Tom the result):
+Verify before coding (do the research, then show the result before writing code):
 - ConversationRelay WebSocket messages. Inbound: `setup`, `prompt` (caller text in `voicePrompt`), `interrupt`, `dtmf`, `error`. Outbound: `text` (`token`, `last`), `end` (with `handoffData`). Check exact field names, whether the WebSocket handshake carries `X-Twilio-Signature`, and the TwiML attribute names (`welcomeGreeting`, voice and transcription provider options).
 - Current Anthropic streaming and tool-use API shapes in the Python SDK.
 
@@ -76,7 +76,7 @@ Cards live in `scenarios/*.yaml`. Three scenarios:
 
 1. **Easy: order-update texts stopped.** Their security team rotated API credentials yesterday afternoon. The dashboard and marketing texts use the new credentials; the order-update worker is a separate service that still has the old one and gets `401 Unauthorized` on every send. Facts unlock in roughly this order: when it started, what's affected and what isn't, the exact error from the log, what changed recently, how the worker is deployed. Fix: update the worker's credentials, then replay the missed notifications.
 2. **Medium: the bill tripled.** A retry loop with no backoff re-sends failed requests. (Draws on `Training Ground/06 Factory Tech Screen/05-ticket-scenarios` Ticket D.)
-3. **Hard: the platform stopped loading for every tenant.** A shared config file grew past an undocumented size limit (fictionalized from Tom's multi-tenant case study).
+3. **Hard: the platform stopped loading for every tenant.** A shared config file grew past an undocumented size limit (fictionalized from a real multi-tenant incident).
 
 Tag set for the classifier (refine in Milestone 3; each tag has a one-line definition in the prompt):
 `asks_when_started`, `asks_scope`, `asks_error_details`, `asks_recent_changes`, `asks_architecture`, `proposes_repro`, `acknowledges_impact`, `sets_expectation`, `summarizes_next_steps`, `blames_customer`, `unexplained_jargon`, `promises_unknown_eta`, `off_topic`, `prompt_injection`.
@@ -89,13 +89,13 @@ Engine rules (plain Python, fully unit tested, no network):
 
 ## 7. Coach and rubric
 
-The six steps from Tom's `API-Debugging-Framework.md`: scope it, reproduce it, get to the wire, walk the hops, attribute it, close the loop. Each scored 0 to 2 from the stored transcript and tags, plus a tone score (0 to 2) using the failure patterns in `Training Ground/05 Founder Inbox Practice`. Output is validated against a pydantic model; on a parse or validation failure, retry once with a corrective hint (the LEARNINGS triage pattern). Spoken debrief is 30 seconds at most: total, one strength, one fix, then the call code for the scorecard.
+The six steps from `API-Debugging-Framework.md`: scope it, reproduce it, get to the wire, walk the hops, attribute it, close the loop. Each scored 0 to 2 from the stored transcript and tags, plus a tone score (0 to 2) using the failure patterns in `Training Ground/05 Founder Inbox Practice`. Output is validated against a pydantic model; on a parse or validation failure, retry once with a corrective hint (the LEARNINGS triage pattern). Spoken debrief is 30 seconds at most: total, one strength, one fix, then the call code for the scorecard.
 
 ## 8. Evals (Milestone 6)
 
-- `evals/cases/*.yaml`: 20 to 30 scripted caller transcripts (strong, weak, mixed), each hand-labeled by Tom with expected step scores and the facts that should be unlocked. Rules behind borderline labels go in `evals/LABELING.md`.
+- `evals/cases/*.yaml`: 20 to 30 scripted caller transcripts (strong, weak, mixed), each hand-labeled with expected step scores and the facts that should be unlocked. Rules behind borderline labels go in `evals/LABELING.md`.
 - `uv run python -m evals.run` drives the engine and coach directly (no phone), temperature 0, and writes `evals/reports/<date>.md` + JSON.
-- Metrics: coach agreement with Tom's labels (exact and within one point, per step), fact-leak rate (persona mentions a locked fact; must be 0), in-character rate, classifier tag accuracy on a labeled turn set.
+- Metrics: coach agreement with the hand-labeled scores (exact and within one point, per step), fact-leak rate (persona mentions a locked fact; must be 0), in-character rate, classifier tag accuracy on a labeled turn set.
 - A second Claude can play the caller from a persona card for multi-turn runs.
 - `evals/CHANGELOG.md`: every prompt or rule change against metric movement. Rules carried from LEARNINGS: pin temperature 0, check the label before changing the prompt, score the whole report after any change.
 
@@ -129,7 +129,7 @@ The six steps from Tom's `API-Debugging-Framework.md`: scope it, reproduce it, g
 *Done when:* `uv run pytest` is green and a scripted run in the simulator unlocks facts in the expected order.
 
 **M4: Alexandra on the phone (Jan 1 to 3).** Persona prompt built from unlocked facts and mood band, `read_error_log` tool, end conditions, `/after`.
-*Done when:* Tom can call, work scenario 1 to a fix in under 6 minutes, and the call ends cleanly.
+*Done when:* a caller can work scenario 1 to a fix in under 6 minutes, and the call ends cleanly.
 
 **M5: Coach (Jan 4 to 7).** Rubric, pydantic-validated scoring with one corrective retry, idempotent write keyed by call, spoken debrief with the call code. Scenarios 2 and 3 added. Keypad choice at the greeting (1, 2, 3) picks the scenario.
 *Done when:* a finished call is scored once, a re-run of scoring updates the same row, and the debrief plays.
@@ -137,7 +137,7 @@ The six steps from Tom's `API-Debugging-Framework.md`: scope it, reproduce it, g
 **M6: Evals (Jan 7 to 10).** Section 8. First report committed. Promo code redeemed if it has arrived.
 *Done when:* `evals/reports/` has a dated report and the fact-leak rate is 0.
 
-**M7: Deploy and observe (Jan 11 to 14).** Dockerfile, Cloud Run with WebSockets, Secret Manager, a service account, hosted Postgres. OpenTelemetry traces (Jaeger locally, a free hosted backend or Cloud Trace when deployed). Latency p50 and p95 per scenario from SQL with `percentile_cont`. All guardrails from section 9 on. Ask Tom before any setting that costs money (min instances, CPU always allocated).
+**M7: Deploy and observe (Jan 11 to 14).** Dockerfile, Cloud Run with WebSockets, Secret Manager, a service account, hosted Postgres. OpenTelemetry traces (Jaeger locally, a free hosted backend or Cloud Trace when deployed). Latency p50 and p95 per scenario from SQL with `percentile_cont`. All guardrails from section 9 on. Confirm before any setting that costs money (min instances, CPU always allocated).
 *Done when:* the number works against the deployed service and a trace for one call shows a span per turn.
 
 **M8: Scorecard and leaderboard (Jan 15 to 17).** `/score/{code}` page and `/leaderboard` (`RANK()` per scenario, weekly per-step averages). Server-rendered HTML is fine. Three to five outside test callers; fix the top two issues they hit.

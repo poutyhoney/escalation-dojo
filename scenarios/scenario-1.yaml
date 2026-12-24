@@ -1,0 +1,50 @@
+id: scenario-1
+title: "Order-update texts stopped"
+difficulty: easy
+persona_name: Alexandra
+company: Northwind Retail
+opening_line: >-
+  Hi, this is Alexandra from Northwind. Our order-update texts to customers
+  just stopped going out and I need this fixed.
+
+facts:
+  - fact_key: when_started
+    text: >-
+      It started yesterday afternoon, right after our security team rotated
+      our API credentials.
+    unlock_tags: [asks_when_started]
+    order_hint: 1
+  - fact_key: scope
+    text: >-
+      Only order-update texts are affected. The dashboard and our marketing
+      texts are working fine.
+    unlock_tags: [asks_scope]
+    order_hint: 2
+  - fact_key: error_detail
+    text: "The error in the log is 401 Unauthorized, on every send attempt."
+    unlock_tags: [asks_error_details]
+    order_hint: 3
+  - fact_key: recent_change
+    text: "The only recent change was the API credential rotation yesterday afternoon."
+    unlock_tags: [asks_recent_changes]
+    order_hint: 4
+  - fact_key: architecture
+    text: >-
+      The order-update worker is a separate service from the dashboard and
+      marketing system, and it still has the old credentials.
+    unlock_tags: [asks_architecture]
+    order_hint: 5
+
+error_log:
+  - logged_at: "2026-12-22T14:32:07Z"
+    level: ERROR
+    service: order-update-worker
+    message: "401 Unauthorized: POST /v1/messages - invalid API key"
+  - logged_at: "2026-12-22T14:32:11Z"
+    level: ERROR
+    service: order-update-worker
+    message: "401 Unauthorized: POST /v1/messages - invalid API key"
+  - logged_at: "2026-12-22T14:35:02Z"
+    level: WARN
+    service: order-update-worker
+    message: "Retry limit reached for message batch 48291, dropping"
